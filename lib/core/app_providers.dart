@@ -24,6 +24,7 @@ import '../domain/repositories/group_repository.dart';
 import '../domain/repositories/product_repository.dart';
 import '../domain/repositories/rating_repository.dart';
 import '../domain/sync/remote_data_source.dart';
+import '../features/groups/invite_links.dart' show webBaseUrlOf;
 import 'storage/key_value_storage.dart';
 
 /// Хранилище «ключ-строка»: SharedPreferences в приложении,
@@ -91,6 +92,20 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 /// Загрузчик фото на бэкенд (используется в продуктовых формах/профиле).
 final photoUploaderProvider = Provider<PhotoUploader>((ref) {
   return PhotoUploader(client: ref.watch(apiClientProvider));
+});
+
+/// Базовый адрес web-версии приложения — от него строятся
+/// ссылки-приглашения (см. features/groups/invite_links.dart).
+///
+/// В браузере — адрес текущей страницы: приложение может быть развернуто
+/// где угодно (GitHub Pages, свой домен, localhost), и ссылка всегда
+/// ведет на ЭТУ развернутую версию. В мобильном приложении — адрес из
+/// сборки (по умолчанию GitHub Pages этого репозитория).
+final inviteWebBaseUrlProvider = Provider<String>((ref) {
+  if (kIsWeb) {
+    return webBaseUrlOf(Uri.base);
+  }
+  return AppConfig.webAppUrl;
 });
 
 /// «Облако»: с настроенным адресом сервера — Go-бэкенд,

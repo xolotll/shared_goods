@@ -32,6 +32,28 @@ class AppConfig {
   /// Работаем с реальным бэкендом?
   static bool get useBackend => apiBaseUrl.isNotEmpty;
 
+  /// Адрес web-версии приложения по умолчанию (GitHub Pages этого
+  /// репозитория). От него строятся ссылки-приглашения.
+  static const String defaultWebAppUrl =
+      'https://xolotll.github.io/shared_goods/';
+
+  /// Адрес web-версии приложения: из сборки
+  /// (`--dart-define=WEB_APP_URL=https://app.example.com/`) или
+  /// [defaultWebAppUrl]. В браузере не используется — там ссылка
+  /// строится от текущего адреса страницы (см. app_providers).
+  static final String webAppUrl = _webUrlOf(const String.fromEnvironment(
+    'WEB_APP_URL',
+    defaultValue: defaultWebAppUrl,
+  ));
+
+  /// Обрезает пробелы; хвостовой слеш обязателен, чтобы `?invite=...`
+  /// дописывался к базовому пути, а не к последнему сегменту.
+  static String _webUrlOf(String url) {
+    var u = normalize(url);
+    if (u.isNotEmpty && !u.endsWith('/')) u = '$u/';
+    return u;
+  }
+
   /// Обрезает пробелы и завершающие слеши; добавляет схему http://,
   /// если ввели просто «192.168.1.2:8080».
   static String normalize(String url) {

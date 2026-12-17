@@ -8,8 +8,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/app_providers.dart';
+import '../../../core/storage/blob_storage.dart';
 import '../../../core/ui/feedback.dart';
 import '../../../core/ui/widgets/app_image.dart';
+import '../../../core/utils/ids.dart';
 import '../../../domain/failures.dart';
 import '../../../domain/models/characteristic.dart';
 import '../../../domain/models/characteristic_draft.dart';
@@ -52,6 +54,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _link = TextEditingController();
   final _notes = TextEditingController();
   final _rows = <_Row>[];
+  final IdGenerator _idGen = const IdGenerator();
   final Set<String> _originalIds = {};
   String _categoryId = '';
   String? _photoPath;
@@ -156,26 +159,29 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       );
       if (picked == null) return;
       if (kIsWeb) {
-        // В браузере локальных файлов нет: фото доступно только через бэкенд.
-        if (ref.read(apiBaseUrlProvider).isEmpty) {
-          if (mounted) {
-            showErrorSnackBar(
-                context, 'В веб-версии фото доступно при подключённом бэкенде');
-          }
-          return;
-        }
+        // В браузере локальных файлов нет. С бэкендом фото уходит на
+        // сервер (его видят все участники группы), в демо-режиме — в
+        // локальное хранилище браузера (IndexedDB, ссылка blob://).
         final bytes = await picked.readAsBytes();
         final ext = picked.mimeType == 'image/png' ? '.png' : '.jpg';
-        final uploaded = await ref
-            .read(photoUploaderProvider)
-            .uploadBytes(bytes, 'photo$ext');
-        if (uploaded == null) {
-          if (mounted) {
-            showErrorSnackBar(context, 'Не удалось загрузить фото на сервер');
+        if (ref.read(apiBaseUrlProvider).isNotEmpty) {
+          final uploaded = await ref
+              .read(photoUploaderProvider)
+              .uploadBytes(bytes, 'photo$ext');
+          if (uploaded == null) {
+            if (mounted) {
+              showErrorSnackBar(context, 'Не удалось загрузить фото на сервер');
+            }
+            return;
           }
-          return;
+          setState(() => _photoPath = uploaded);
+        } else {
+          final id = _idGen.newId();
+          await defaultBlobStorage.put('$id$ext', bytes);
+          if (mounted) {
+            setState(() => _photoPath = '$kBlobPathPrefix$id$ext');
+          }
         }
-        setState(() => _photoPath = uploaded);
         return;
       }
       final dir = await getApplicationDocumentsDirectory();

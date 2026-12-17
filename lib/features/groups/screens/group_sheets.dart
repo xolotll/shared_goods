@@ -143,24 +143,42 @@ class _JoinGroupSheetState extends ConsumerState<_JoinGroupSheet> {
 
   Future<void> _submit() async {
     if (_busy) return;
+    final user = ref.read(sessionProvider).value;
+    if (user == null) return;
     setState(() => _busy = true);
     try {
-      final user = ref.read(sessionProvider).value!;
-      final group = await ref.read(groupRepositoryProvider).joinByCode(
+      final result = await ref.read(groupRepositoryProvider).joinByCode(
             userId: user.id,
             code: _code.text,
           );
       if (mounted) {
         Navigator.of(context).pop();
+        if (result.alreadyMember) {
+          showErrorSnackBar(
+              context, 'Вы уже участник группы «${result.group.name}»');
+        }
         Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => GroupScreen(groupId: group.id),
+          builder: (_) => GroupScreen(groupId: result.group.id),
         ));
       }
     } on AppFailure catch (e) {
-      if (mounted) showErrorSnackBar(context, e);
+      if (mounted) showErrorSnackBar(context, _explainFailure(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// В демо-режиме каждое устройство — изолированный «сервер»: код,
+  /// созданный на другом устройстве, здесь физически не существует.
+  /// Поясняем это, иначе «не найдена» выглядит как поломка.
+  String _explainFailure(AppFailure e) {
+    final isDemo = ref.read(apiBaseUrlProvider).isEmpty;
+    if (isDemo && e.message.contains('не найдена')) {
+      return '${e.message}. В демо-режиме данные не синхронизируются '
+          'между устройствами: подключите сервер (Профиль → «Сервер») '
+          'или введите код там, где группа создана.';
+    }
+    return e.message;
   }
 
   @override

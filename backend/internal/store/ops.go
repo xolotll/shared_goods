@@ -283,6 +283,11 @@ func (s *Store) applyGroupLocked(userID string, index int, op Op) OpResult {
 		return rejected(index, "forbidden") // действующий участник — только участник
 	}
 
+	// Членство — прерогатива сервера: вход — только через JoinGroup
+	// (по коду приглашения), выход — только своя операция. Операция от
+	// владельца с устаревшим кэшем (memberIds без недавних новичков)
+	// не должна молча выкидывать их из группы.
+	memberIDs := old.MemberIDs
 	if old.OwnerID != userID {
 		// Не-владелец: имя/владелец/настройки/код — нельзя,
 		// состав — только добавить/убрать себя.
@@ -300,9 +305,14 @@ func (s *Store) applyGroupLocked(userID string, index int, op Op) OpResult {
 				return rejected(index, "forbidden")
 			}
 		}
+		memberIDs = g.MemberIDs
 	}
 
-	payload, err := s.fixInviteCodeLocked(op.Payload, g)
+	payload, err := withMemberIDs(op.Payload, memberIDs)
+	if err != nil {
+		return rejected(index, "validation")
+	}
+	payload, err = s.fixInviteCodeLocked(payload, g)
 	if err != nil {
 		return rejected(index, "validation")
 	}
@@ -312,6 +322,16 @@ func (s *Store) applyGroupLocked(userID string, index int, op Op) OpResult {
 		Payload:   payload,
 	})
 	return applied(index)
+}
+
+// withMemberIDs подставляет в payload актуальный состав группы.
+func withMemberIDs(payload json.RawMessage, memberIDs []string) (json.RawMessage, error) {
+	var m map[string]any
+	if err := json.Unmarshal(payload, &m); err != nil {
+		return nil, err
+	}
+	m["memberIds"] = memberIDs
+	return json.Marshal(m)
 }
 
 // fixInviteCodeLocked защищает от коллизий кодов приглашения:

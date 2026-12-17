@@ -2,7 +2,9 @@
 package httpapi
 
 import (
+	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -17,6 +19,7 @@ const (
 	syncPerMinute   = 300
 	uploadPerMinute = 20
 	fileGetPerMinute = 600
+	joinPerMinute   = 10 // вход по коду приглашения (перебор кодов)
 	opsPerBatch     = 2000
 	opsMaxBodyBytes = 8 << 20 // 8 МБ
 	authMaxBodyBytes = 8 << 10 // 8 КБ
@@ -32,6 +35,12 @@ type Server struct {
 
 // New собирает сервер поверх хранилища.
 func New(cfg config.Config, st *store.Store) *Server {
+	if cfg.WebDir != "" {
+		if info, err := os.Stat(cfg.WebDir); err != nil || !info.IsDir() {
+			log.Printf("SG_WEB_DIR %q недоступен — раздача web-версии выключена", cfg.WebDir)
+			cfg.WebDir = ""
+		}
+	}
 	s := &Server{
 		cfg:     cfg,
 		st:      st,
@@ -65,6 +74,15 @@ func (s *Server) routes() {
 	// Фото товаров и аватары.
 	s.mux.Handle("POST /v1/files", s.authed(s.handleFileUpload))
 	s.mux.HandleFunc("GET /v1/files/{name}", s.handleFileGet)
+
+	// Web-версия приложения (результат `flutter build web`) с того же
+	// origin, что и API: SG_WEB_DIR. Один бинарник раздает и приложение,
+	// и API — без CORS; устройства в локальной сети получают всё с
+	// одного адреса.
+	if s.cfg.WebDir != "" {
+		s.mux.HandleFunc("GET /{$}", s.handleWebIndex)
+		s.mux.HandleFunc("GET /", s.handleWebStatic)
+	}
 }
 
 // Handler — итоговый обработчик с цепочкой middleware.

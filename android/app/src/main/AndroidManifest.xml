@@ -36,6 +36,21 @@
                     android:scheme="sharedgoods"
                     android:host="join"/>
             </intent-filter>
+            <!-- Настоящая https-ссылка-приглашения web-версии:
+                 https://xolotll.github.io/shared_goods/?invite=КОД.
+                 Открывает приложение на устройстве с ним (после
+                 верификации — публикации
+                 https://xolotll.github.io/.well-known/assetlinks.json,
+                 см. README) либо web-версию, где ссылка работает всегда. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="xolotll.github.io"
+                    android:pathPrefix="/shared_goods/"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

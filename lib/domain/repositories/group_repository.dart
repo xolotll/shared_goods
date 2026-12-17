@@ -1,5 +1,16 @@
 import '../models/group.dart';
 
+/// Результат входа в группу по коду приглашения.
+class JoinGroupResult {
+  const JoinGroupResult(this.group, {this.alreadyMember = false});
+
+  /// Группа, в которую вошли (или в которой уже состояли).
+  final Group group;
+
+  /// Пользователь уже был участником (вошел по «своей» ссылке).
+  final bool alreadyMember;
+}
+
 /// Абстракция над бэкендом групп.
 abstract class GroupRepository {
   Stream<List<Group>> watchUserGroups(String userId);
@@ -14,8 +25,10 @@ abstract class GroupRepository {
     required String name,
   });
 
-  /// Вход по коду приглашения.
-  Future<Group> joinByCode({
+  /// Вход по коду приглашения. Уже состоящим в группе не ошибка:
+  /// возвращается [JoinGroupResult.alreadyMember] — по своей же ссылке
+  /// должно открываться приглашение, а не отказ.
+  Future<JoinGroupResult> joinByCode({
     required String userId,
     required String code,
   });

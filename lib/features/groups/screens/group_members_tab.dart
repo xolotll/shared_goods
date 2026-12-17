@@ -75,6 +75,11 @@ class _InviteCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final code = group.inviteCode;
+    // Настоящая https-ссылка на web-версию приложения: открывается в
+    // любом браузере и мессенджере, а на Android с опубликованным
+    // assetlinks.json — и в установленном приложении.
+    final link = buildInviteLink(code,
+        webBaseUrl: ref.watch(inviteWebBaseUrlProvider));
 
     return Card(
       child: Padding(
@@ -92,7 +97,8 @@ class _InviteCard extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Передайте его друзьям — или ссылку целиком.',
+              'Передайте его друзьям — или отправьте ссылку: она откроет '
+              'приложение и подставит код автоматически.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -136,7 +142,7 @@ class _InviteCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    buildInviteLink(code),
+                    link,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: scheme.primary,
                           decoration: TextDecoration.underline,
@@ -146,8 +152,7 @@ class _InviteCard extends ConsumerWidget {
                 ),
                 TextButton.icon(
                   onPressed: () {
-                    Clipboard.setData(
-                        ClipboardData(text: buildInviteLink(code)));
+                    Clipboard.setData(ClipboardData(text: link));
                     showErrorSnackBar(context, 'Ссылка скопирована');
                   },
                   icon: const Icon(Icons.link_rounded, size: 16),

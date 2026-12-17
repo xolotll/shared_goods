@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"sharedgoods/backend/internal/model"
 	"sharedgoods/backend/internal/store"
@@ -11,7 +12,12 @@ import (
 // POST /v1/groups/join {code} → {group} | 409 already_member | 404 not_found
 // Единственная «RPC»-операция поверх протокола синхронизации: до входа
 // в группу клиент не может найти ее по коду (данных группы у него нет).
+// Лимит по пользователю — защита от перебора кодов.
 func (s *Server) handleJoinGroup(w http.ResponseWriter, r *http.Request, user model.User) {
+	if !s.limiter.Allow("join:"+user.ID, joinPerMinute, time.Minute) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many attempts")
+		return
+	}
 	var req struct {
 		Code string `json:"code"`
 	}

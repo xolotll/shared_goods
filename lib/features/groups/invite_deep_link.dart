@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/providers.dart';
 import 'invite_links.dart';
+import 'invite_web_urls.dart';
 import 'screens/group_sheets.dart';
 
 /// Поток входящих deep links приложения (холодный старт + работающее
 /// приложение). В тестах переопределяется через `overrideWith`, чтобы
 /// «прислать» ссылку без плагина.
+///
+/// На web плагин отдает адрес страницы: ссылка-приглашение — это обычный
+/// `https://.../?invite=КОД`, код из нее читает [parseInviteCode].
 final deepLinksProvider = StreamProvider<Uri>((ref) async* {
   try {
     final links = AppLinks();
@@ -29,8 +33,9 @@ final deepLinksProvider = StreamProvider<Uri>((ref) async* {
 /// Null — обрабатывать нечего.
 final pendingInviteCodeProvider = StateProvider<String?>((ref) => null);
 
-/// Слушает ссылки `sharedgoods://join/КОД` и открывает шит «Войти в
-/// группу» с предзаполненным кодом.
+/// Слушает ссылки-приглашения (https `?invite=КОД` и кастомную схему
+/// `sharedgoods://join/КОД`) и открывает шит «Войти в группу» с
+/// предзаполненным кодом.
 ///
 /// Живёт над [RootScreen]: код запоминается и «догонит» пользователя
 /// после входа в аккаунт, если ссылку открыли не авторизованным.
@@ -53,6 +58,9 @@ class _InviteLinkGateState extends ConsumerState<InviteLinkGate> {
       final code = uri == null ? null : parseInviteCode(uri);
       if (code != null) {
         ref.read(pendingInviteCodeProvider.notifier).state = code;
+        // https-ссылку из адреса страницы убираем сразу: код уже
+        // обработан, повторное открытие при перезагрузке не нужно.
+        removeInviteParamFromBrowserUrl();
       }
     });
 

@@ -1,5 +1,6 @@
 import '../../domain/failures.dart';
 import '../../domain/models/group.dart';
+import '../../domain/repositories/group_repository.dart';
 import '../api/api_client.dart';
 import 'local_group_repository.dart';
 
@@ -23,7 +24,7 @@ class RemoteGroupRepository extends LocalGroupRepository {
   final Future<void> Function()? onJoined;
 
   @override
-  Future<Group> joinByCode({
+  Future<JoinGroupResult> joinByCode({
     required String userId,
     required String code,
   }) async {
@@ -58,7 +59,8 @@ class RemoteGroupRepository extends LocalGroupRepository {
     store.putGroup(group, local: false);
 
     if (data['alreadyMember'] == true) {
-      throw AppFailure('Вы уже участник группы «${group.name}»');
+      // Повторный вход по «своей» ссылке — не ошибка: откроем группу.
+      return JoinGroupResult(group, alreadyMember: true);
     }
 
     // Подтянуть данные новой группы (категории, товары, оценки).
@@ -67,6 +69,6 @@ class RemoteGroupRepository extends LocalGroupRepository {
     } on Exception catch (_) {
       // Данные группы приедут на следующей синхронизации — не блокируем вход.
     }
-    return group;
+    return JoinGroupResult(group);
   }
 }

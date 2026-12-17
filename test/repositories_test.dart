@@ -46,18 +46,21 @@ void main() {
       );
     });
 
-    test('вход по коду (регистронезависимо), повторный вход запрещен', () async {
+    test('вход по коду (регистронезависимо), повторный вход не ошибка', () async {
       final g = await groups.createGroup(ownerId: owner, name: 'Квартира');
 
       final joined =
           await groups.joinByCode(userId: friend, code: g.inviteCode.toLowerCase());
-      expect(joined.memberIds, contains(friend));
+      expect(joined.group.memberIds, contains(friend));
+      expect(joined.alreadyMember, isFalse);
       expect(store.groupById(g.id)!.memberIds, contains(friend));
 
-      expect(
-        () => groups.joinByCode(userId: friend, code: g.inviteCode),
-        throwsA(isA<AppFailure>()),
-      );
+      // Повторный вход по «своей» ссылке — не ошибка: группа откроется.
+      final again = await groups.joinByCode(userId: friend, code: g.inviteCode);
+      expect(again.alreadyMember, isTrue);
+      expect(again.group.id, g.id);
+      expect(store.groupById(g.id)!.memberIds, [owner, friend]);
+
       expect(
         () => groups.joinByCode(userId: friend, code: 'XXXX-YYYY'),
         throwsA(isA<AppFailure>()),
