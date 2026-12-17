@@ -1,0 +1,17 @@
+services:
+  backend:
+    build: .
+    # image: shared-goods-backend:1.0.0
+    container_name: shared-goods-backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SG_DATA_DIR: /data
+      SG_ADDR: :8080
+      # Для web-клиента (flutter build web) перечислите его origins:
+      # SG_CORS_ORIGINS: https://app.example.com
+      # За nginx с проксированием ставьте 1 и передавайте X-Forwarded-For:
+      # SG_TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data

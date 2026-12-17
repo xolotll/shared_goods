@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The INTERNET permission is required for development. Specifically,
+         the Flutter tool needs it to communicate with the running application
+         to allow setting breakpoints, to allow hot reload, etc.
+    -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Профилирование тоже делается против http-бэкенда в локальной сети
+         (см. комментарий в debug/AndroidManifest.xml). -->
+    <application android:usesCleartextTraffic="true"/>
+</manifest>

@@ -1,0 +1,33 @@
+# systemd-юнит для shared-goods-backend.
+# Установка:
+#   sudo cp deploy/shared-goods.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now shared-goods
+[Unit]
+Description=Shared Goods backend (Go)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sharedgoods
+Group=sharedgoods
+ExecStart=/opt/shared-goods/shared-goods-backend -addr :8080 -data-dir /opt/shared-goods/data
+WorkingDirectory=/opt/shared-goods
+Restart=on-failure
+RestartSec=5
+
+# Ограничение окружения.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/opt/shared-goods/data
+AmbientCapabilities=
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

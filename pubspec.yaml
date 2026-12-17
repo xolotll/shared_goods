@@ -1,0 +1,46 @@
+name: shared_goods
+description: "Совместные списки товаров: оценки по характеристикам и сравнение внутри группы."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State management
+  flutter_riverpod: ^2.6.1
+
+  # Local persistence (кэш, оффлайн-очередь, «облачный» локальный бэкенд)
+  shared_preferences: ^2.5.0
+
+  # Утилиты
+  uuid: ^4.5.0
+  crypto: ^3.0.6
+  path: ^1.9.0
+  path_provider: ^2.1.0
+  characters: ^1.4.0
+
+  # Фото товара/аватара (опционально, галерея или камера)
+  image_picker: ^1.1.0
+
+  # HTTP-клиент для интеграции с Go-бэкендом (см. backend/)
+  http: ^1.7.0
+
+  cupertino_icons: ^1.0.8
+  url_launcher: ^6.3.3
+  collection: ^1.19.1
+  app_links: ^7.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

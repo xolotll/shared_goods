@@ -1,0 +1,80 @@
+# Сборка web-версии (PWA) и публикация на GitHub Pages.
+#
+# Результат: https://xolotll.github.io/shared_goods/
+#
+# Требуется один раз включить Pages вручную:
+# Settings -> Pages -> Source: "GitHub Actions".
+#
+# Режим работы приложения задаётся переменной репозитория API_BASE_URL
+# (Settings -> Secrets and variables -> Actions -> Variables):
+#   * пусто/не задана — локальный демо-режим (данные в браузере);
+#   * https://адрес-бэкенда — реальная синхронизация (на бэкенде нужен
+#     CORS: SG_CORS_ORIGINS=https://xolotll.github.io, см. backend/README.md).
+name: Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'web/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check Git version
+        run: |
+          git --version
+          git config --show-origin --get-regexp 'extensions.objectFormat|protocol.version' || true
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Build web (PWA)
+        run: >
+          flutter build web --release --base-href=/shared_goods/
+          --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
