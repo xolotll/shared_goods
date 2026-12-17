@@ -54,7 +54,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(cfg, st).Handler(),
+		Handler: corsMiddleware(httpapi.New(cfg, st).Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      120 * time.Second,
@@ -103,4 +103,42 @@ func runSetPassword(st *store.Store, arg string) {
 		}
 	}
 	log.Fatalf("%s", usage)
+}
+
+func corsMiddleware(next http.Handler) http.Handler {
+    allowedOrigins := map[string]bool{
+        "https://xolotll.github.io": true,
+        "http://localhost:5000":     true,
+        "http://localhost:8080":     true,
+        "http://127.0.0.1:5000":     true,
+    }
+
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        origin := r.Header.Get("Origin")
+
+        if origin != "" && !allowedOrigins[origin] {
+            http.Error(w, "CORS origin not allowed", http.StatusForbidden)
+            return
+        }
+
+        if origin != "" {
+            w.Header().Set("Access-Control-Allow-Origin", origin)
+            w.Header().Set("Vary", "Origin")
+            w.Header().Set(
+                "Access-Control-Allow-Methods",
+                "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+            )
+            w.Header().Set(
+                "Access-Control-Allow-Headers",
+                "Content-Type, Authorization",
+            )
+        }
+
+        if r.Method == http.MethodOptions {
+            w.WriteHeader(http.StatusNoContent)
+            return
+        }
+
+        next.ServeHTTP(w, r)
+    })
 }
