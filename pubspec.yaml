@@ -32,6 +32,8 @@ dependencies:
   # HTTP-клиент для интеграции с Go-бэкендом (см. backend/)
   http: ^1.7.0
 
+  idb_shim: ^2.11.2
+
   cupertino_icons: ^1.0.8
   url_launcher: ^6.3.3
   collection: ^1.19.1

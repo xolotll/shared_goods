@@ -1,10 +1,64 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/storage/blob_storage.dart';
+
+/// [ImageProvider] для фото из blob-хранилища (web-демо, IndexedDB).
+///
+/// Чтение IndexedDB асинхронно — потому свой провайдер, а не
+/// MemoryImage: байты подгружаются в [loadImage] через Future.
+class BlobImageProvider extends ImageProvider<BlobImageProvider> {
+  const BlobImageProvider(this.storage, this.key);
+
+  final BlobStorage storage;
+
+  /// Ключ в хранилище (= путь без префикса `blob://`).
+  final String key;
+
+  @override
+  Future<BlobImageProvider> obtainKey(ImageConfiguration settings) async =>
+      this;
+
+  @override
+  ImageStreamCompleter loadImage(
+    BlobImageProvider key,
+    ImageDecoderCallback decode,
+  ) {
+    return MultiFrameImageStreamCompleter(
+      codec: _load(key, decode),
+      scale: 1,
+    );
+  }
+
+  Future<ui.Codec> _load(
+    BlobImageProvider key,
+    ImageDecoderCallback decode,
+  ) async {
+    final bytes = await key.storage.get(key.key);
+    if (bytes == null || bytes.isEmpty) {
+      throw StateError('Фото недоступно в локальном хранилище: ${key.key}');
+    }
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    return decode(buffer);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is BlobImageProvider &&
+      other.key == key &&
+      identical(other.storage, storage);
+
+  @override
+  int get hashCode => Object.hash(key, storage);
+}
+
 /// [ImageProvider] для фото товара/аватара:
 /// * http(s) — URL загруженного на бэкенд фото (виден всем участникам);
+/// * `blob://` — фото в локальном хранилище браузера (web-демо);
 /// * прочее — локальный файл (демо-режим или офлайн).
 ///
 /// Возвращает null, если показывать нечего (placeholder).
@@ -13,7 +67,10 @@ ImageProvider? photoImageProvider(String? path) {
   if (path.startsWith('http://') || path.startsWith('https://')) {
     return NetworkImage(path);
   }
-  // В браузере локальных файлов нет — только сетевые URL.
+  if (isBlobPath(path)) {
+    return BlobImageProvider(defaultBlobStorage, blobKeyOf(path));
+  }
+  // В браузере локальных файлов нет — только сетевые URL и blob-хранилище.
   if (kIsWeb) return null;
   try {
     final file = File(path);
@@ -24,7 +81,7 @@ ImageProvider? photoImageProvider(String? path) {
   }
 }
 
-/// Фото товара/аватара с плавной деградацией: сеть -> файл -> placeholder.
+/// Фото товара/аватара: сеть/blob-хранилище/файл, при ошибке — placeholder.
 class PhotoImage extends StatelessWidget {
   const PhotoImage({
     super.key,

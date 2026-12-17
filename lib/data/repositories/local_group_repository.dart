@@ -46,7 +46,7 @@ class LocalGroupRepository implements GroupRepository {
   }
 
   @override
-  Future<Group> joinByCode({
+  Future<JoinGroupResult> joinByCode({
     required String userId,
     required String code,
   }) async {
@@ -58,14 +58,15 @@ class LocalGroupRepository implements GroupRepository {
       throw const AppFailure('Группа с таким кодом не найдена');
     }
     if (target.memberIds.contains(userId)) {
-      throw AppFailure('Вы уже участник группы «${target.name}»');
+      // Повторный вход по «своей» ссылке — не ошибка: откроем группу.
+      return JoinGroupResult(target, alreadyMember: true);
     }
     final updated = target.copyWith(
       memberIds: [...target.memberIds, userId],
       updatedAt: DateTime.now(),
     );
     store.putGroup(updated);
-    return updated;
+    return JoinGroupResult(updated);
   }
 
   void _checkOwner(Group group, String actorId, [String? message]) {

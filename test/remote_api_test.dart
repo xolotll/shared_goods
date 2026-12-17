@@ -451,14 +451,14 @@ void main() {
         client: client,
         onJoined: () async => pulls++,
       );
-      final group = await repo.joinByCode(userId: 'u1', code: 'ab2c-d9f2');
-      expect(group.name, 'Дом');
+      final result = await repo.joinByCode(userId: 'u1', code: 'ab2c-d9f2');
+      expect(result.group.name, 'Дом');
+      expect(result.alreadyMember, isFalse);
       expect(store.groupById('g1')?.name, 'Дом');
       expect(pulls, 1);
     });
 
-    test('уже участник -> как в демо-режиме, но группа все равно в кэше',
-        () async {
+    test('уже участник -> не ошибка, но re-pull не нужен', () async {
       final store = DataStore();
       addTearDown(store.dispose);
       var pulls = 0;
@@ -478,11 +478,9 @@ void main() {
         client: client,
         onJoined: () async => pulls++,
       );
-      await expectLater(
-        repo.joinByCode(userId: 'u1', code: 'AB2C-D9F2'),
-        throwsA(isA<AppFailure>()
-            .having((e) => e.message, 'message', 'Вы уже участник группы «Дом»')),
-      );
+      final result = await repo.joinByCode(userId: 'u1', code: 'AB2C-D9F2');
+      expect(result.alreadyMember, isTrue);
+      expect(result.group.name, 'Дом');
       expect(store.groupById('g1'), isNotNull);
       expect(pulls, 0);
     });

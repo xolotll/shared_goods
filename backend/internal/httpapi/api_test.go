@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -550,6 +552,136 @@ func idAOf(t *testing.T, token string, ts *httptest.Server) string {
 	t.Helper()
 	_, out := doJSON(t, ts, "GET", "/v1/auth/me", token, nil)
 	return out["user"].(map[string]any)["id"].(string)
+}
+
+// TestGroupMembershipServerAuthoritative — членство группы не
+// переписывается операцией с устаревшим кэшем: вошедший по коду
+// участник не исчезает после правок группы владельцем.
+func TestGroupMembershipServerAuthoritative(t *testing.T) {
+	ts, _ := newTestServer(t)
+	tokenA, idA := register(t, ts, "Анна", "anna@example.com")
+	tokenB, _ := register(t, ts, "Борис", "boris@example.com")
+
+	groupID := "g-1"
+	expectStatus(t, sendOps(t, ts, tokenA, op("group", groupID, false,
+		makeGroup(t, tokenA, idA, groupID, "Квартира", "CD2E-FH9J"), nowDart(t)))[0], "applied")
+
+	// Борис входит по коду приглашения.
+	code, out := doJSON(t, ts, "POST", "/v1/groups/join", tokenB, M{"code": "cd2e-fh9j"})
+	if code != http.StatusOK {
+		t.Fatalf("join: %d %v", code, out)
+	}
+
+	// Устаревший кэш владельца: memberIds без Бориса, имя новое.
+	stale := makeGroup(t, tokenA, idA, groupID, "Квартира 2", "CD2E-FH9J")
+	stale["memberIds"] = []string{idA}
+	res := sendOps(t, ts, tokenA, op("group", groupID, false, stale, nowDart(t)))
+	expectStatus(t, res[0], "applied")
+
+	// Переименование применилось, но членство на сервере не пострадало.
+	snap := snapshot(t, ts, tokenB)
+	if len(snap["groups"]) != 1 {
+		t.Fatalf("Бориса молча выкинуло из группы: %+v", snap["groups"])
+	}
+	if snap["groups"][0]["name"] != "Квартира 2" {
+		t.Fatalf("правка владельца не применилась: %+v", snap["groups"])
+	}
+	members, _ := snap["groups"][0]["memberIds"].([]any)
+	if len(members) != 2 {
+		t.Fatalf("состав группы изменился: %+v", snap["groups"][0])
+	}
+
+	// Участник по-прежнему выходит сам (своя операция).
+	left := makeGroup(t, tokenA, idA, groupID, "Квартира 2", "CD2E-FH9J")
+	left["memberIds"] = []string{idA}
+	res = sendOps(t, ts, tokenB, op("group", groupID, false, left, nowDart(t)))
+	expectStatus(t, res[0], "applied")
+	snap = snapshot(t, ts, tokenB)
+	if len(snap["groups"]) != 0 {
+		t.Fatalf("выход из группы не сработал: %+v", snap["groups"])
+	}
+}
+
+// TestWebDirServing — раздача web-версии с того же origin, что и API.
+func TestWebDirServing(t *testing.T) {
+	root := t.TempDir() // здесь state.json (данные)
+	web := filepath.Join(root, "web")
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(web, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", rel, err)
+		}
+	}
+	write("index.html", "<html>sg-web</html>")
+	write("assets/AssetManifest.bin", "asset-bytes")
+	write("icons/Icon-192.png", "png-bytes")
+
+	st, err := store.Open(filepath.Join(root, "state.json"), 10000, time.Hour)
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	cfg := config.Config{
+		Addr:             "test",
+		DataDir:          root,
+		SessionTTL:       time.Hour,
+		PBKDF2Iterations: 10000,
+		MaxUploadBytes:   1024 * 1024,
+		WebDir:           web,
+	}
+	ts := httptest.NewServer(New(cfg, st).Handler())
+	t.Cleanup(ts.Close)
+
+	get := func(p string) (int, http.Header, string) {
+		t.Helper()
+		resp, err := ts.Client().Get(ts.URL + p)
+		if err != nil {
+			t.Fatalf("GET %s: %v", p, err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, resp.Header, string(raw)
+	}
+
+	// Корень — index.html, без долгого кэша.
+	code, h, body := get("/")
+	if code != http.StatusOK || body != "<html>sg-web</html>" {
+		t.Fatalf("/ : %d %q", code, body)
+	}
+	if h.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("кэш index.html: %q", h.Get("Cache-Control"))
+	}
+
+	// Существующий ассет — с долгим кэшем.
+	code, h, body = get("/assets/AssetManifest.bin")
+	if code != http.StatusOK || body != "asset-bytes" {
+		t.Fatalf("asset: %d %q", code, body)
+	}
+	if h.Get("Cache-Control") != "public, max-age=604800" {
+		t.Fatalf("кэш asset: %q", h.Get("Cache-Control"))
+	}
+
+	// Незнакомый путь — SPA-fallback на index.html.
+	code, _, body = get("/some/route")
+	if code != http.StatusOK || body != "<html>sg-web</html>" {
+		t.Fatalf("fallback: %d %q", code, body)
+	}
+
+	// Попытка выйти за каталог web — не отдает state.json.
+	code, _, body = get("/../state.json")
+	if code != http.StatusOK || strings.Contains(body, "credentials") ||
+		!strings.Contains(body, "sg-web") {
+		t.Fatalf("traversal: %d %q", code, body)
+	}
+
+	// API работает как раньше.
+	code, out := doJSON(t, ts, "GET", "/v1/health", "", nil)
+	if code != http.StatusOK || out["status"] != "ok" {
+		t.Fatalf("health рядом со статикой: %d %v", code, out)
+	}
 }
 
 func TestInviteCodeCollision(t *testing.T) {

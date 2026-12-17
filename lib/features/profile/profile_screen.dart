@@ -9,8 +9,10 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/app_providers.dart';
 import '../../core/config/app_config.dart';
+import '../../core/storage/blob_storage.dart';
 import '../../core/ui/feedback.dart';
 import '../../core/ui/widgets/common_widgets.dart';
+import '../../core/utils/ids.dart';
 import '../../domain/failures.dart';
 import '../auth/providers.dart';
 import '../groups/providers.dart';
@@ -26,6 +28,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
+  final IdGenerator _idGen = const IdGenerator();
 
   Future<void> _editName() async {
     final user = ref.read(sessionProvider).value;
@@ -66,25 +69,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (picked == null) return;
     try {
       if (kIsWeb) {
-        // В браузере локальных файлов нет: аватар — только через бэкенд.
-        if (ref.read(apiBaseUrlProvider).isEmpty) {
-          if (mounted) {
-            showErrorSnackBar(
-                context, 'В веб-версии аватар доступен при подключённом бэкенде');
-          }
-          return;
-        }
+        // В браузере локальных файлов нет: аватар — на бэкенд (если
+        // настроен) или в локальное хранилище браузера (демо-режим).
         final bytes = await picked.readAsBytes();
         final ext = picked.mimeType == 'image/png' ? '.png' : '.jpg';
-        final uploaded =
-            await ref.read(photoUploaderProvider).uploadBytes(bytes, 'avatar$ext');
-        if (uploaded == null) {
-          if (mounted) {
-            showErrorSnackBar(context, 'Не удалось загрузить фото на сервер');
+        String photoUrl;
+        if (ref.read(apiBaseUrlProvider).isNotEmpty) {
+          final uploaded =
+              await ref.read(photoUploaderProvider).uploadBytes(bytes, 'avatar$ext');
+          if (uploaded == null) {
+            if (mounted) {
+              showErrorSnackBar(context, 'Не удалось загрузить фото на сервер');
+            }
+            return;
           }
-          return;
+          photoUrl = uploaded;
+        } else {
+          final id = _idGen.newId();
+          await defaultBlobStorage.put('$id$ext', bytes);
+          photoUrl = '$kBlobPathPrefix$id$ext';
         }
-        await ref.read(authRepositoryProvider).updateProfile(photoUrl: uploaded);
+        await ref.read(authRepositoryProvider).updateProfile(photoUrl: photoUrl);
         if (mounted) setState(() {});
         return;
       }
