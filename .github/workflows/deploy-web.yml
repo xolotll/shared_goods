@@ -1,15 +1,22 @@
 # Сборка web-версии (PWA) и публикация на GitHub Pages.
 #
 # Результат: https://xolotll.github.io/shared_goods/
+# Плюс артефакт `pwa-selfhosted` — бандл для раздачи самим бэкендом
+# (SG_WEB_DIR, см. backend/README.md «Web-версия (PWA) и iPhone»).
 #
 # Требуется один раз включить Pages вручную:
 # Settings -> Pages -> Source: "GitHub Actions".
 #
-# Режим работы приложения задаётся переменной репозитория API_BASE_URL
+# Режим работы Pages-версии задаётся переменной репозитория API_BASE_URL
 # (Settings -> Secrets and variables -> Actions -> Variables):
 #   * пусто/не задана — локальный демо-режим (данные в браузере);
 #   * https://адрес-бэкенда — реальная синхронизация (на бэкенде нужен
-#     CORS: SG_CORS_ORIGINS=https://xolotll.github.io, см. backend/README.md).
+#     CORS: SG_CORS_ORIGINS=https://xolotll.github.io, см. backend/README.md);
+#   * http://адрес (например, http://192.168.1.2:8080) — НЕ РАБОТАЕТ:
+#     Pages — HTTPS, запросы с https-страницы на http://-бэкенд — mixed
+#     content, браузеры (особенно iOS) блокируют их молча, запрос даже
+#     не появляется в консоли. Для сервера домашней сети используйте
+#     артефакт `pwa-selfhosted` (API_BASE_URL=self).
 name: Deploy PWA to GitHub Pages
 
 on:
@@ -78,3 +85,20 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4
+
+      # Второй бандл: раздаётся самим бэкендом с того же origin, что и
+      # API (SG_WEB_DIR). В нём API_BASE_URL=self — адрес API вычисляется
+      # из адреса страницы, поэтому работает на любом IP/порту бэкенда.
+      # Именно этот бандл нужен PWA на iPhone в домашней Wi-Fi сети:
+      # http-страница может ходить на http-API (mixed content не возникает).
+      - name: Build web (self-hosted, same-origin)
+        run: >
+          flutter build web --release
+          --dart-define=API_BASE_URL=self
+
+      - name: Upload self-hosted bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-selfhosted
+          path: build/web
+          if-no-files-found: error

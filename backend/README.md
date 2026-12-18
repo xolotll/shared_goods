@@ -79,6 +79,7 @@ go build -o shared-goods-backend-linux ./cmd/server
 | `SG_MAX_UPLOAD_MB` | `5` | Лимит размера фото |
 | `SG_CORS_ORIGINS` | пусто (CORS выключен) | Origins для web-клиента, через запятую |
 | `SG_TRUST_PROXY` | `0` | Доверять `X-Forwarded-For` (только за nginx!) |
+| `SG_WEB_DIR` | пусто (выключено) | Каталог web-версии приложения (`flutter build web`): сервер раздает PWA с того же origin, что и API — без CORS и HTTPS. См. раздел «Web-версия (PWA) и iPhone» |
 
 ## Развёртывание
 
@@ -164,6 +165,81 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8080
 
 (Android-эмулятор видит хост-машину как `10.0.2.2`.)
 Без `API_BASE_URL` приложение работает в прежнем локальном режиме.
+
+## Web-версия (PWA) и iPhone
+
+На iOS без Mac/Xcode приложение доступно только как PWA (web-версия).
+Почему она «не шлет запросы к бэку» на iPhone, хотя Android-приложение
+работает с тем же адресом:
+
+1. **Mixed content.** Страница по HTTPS не может обращаться к
+   `http://`-API: браузер молча блокирует запрос — он не отправляется
+   вовсе (на iOS он даже не появляется в консоли). Нативное
+   Android-приложение — не браузер, ограничения нет. Поэтому PWA с
+   GitHub Pages (`https://…`) + домашний `http://192.168.x.x:8080` —
+   никогда не заработает, какой бы адрес ни был вшит в сборку.
+2. **CORS.** Если PWA открыта с origin, отличного от бэкенда (например,
+   GitHub Pages), браузер шлет OPTIONS-preflight к каждому запросу с
+   `Authorization`. Без `SG_CORS_ORIGINS` преflight не проходит.
+
+Обе проблемы снимаются, когда web-версию раздает сам бэкенд.
+
+### Вариант 1: раздача с бэкенда (домашняя сеть — без HTTPS и CORS)
+
+Сборка для «того же origin» (`API_BASE_URL=self` — адрес API вычисляется
+из адреса страницы, IP/порт бэкенда можно менять без пересборки):
+
+```
+flutter build web --release --dart-define=API_BASE_URL=self
+```
+
+CI уже собирает такой бандл: артефакт `pwa-selfhosted` каждого запуска
+[deploy-web.yml](../.github/workflows/deploy-web.yml). Распакуйте его в
+каталог рядом с бэкендом и укажите `SG_WEB_DIR`:
+
+```
+# PowerShell
+$env:SG_WEB_DIR = "C:\shared-goods\web"
+.\shared-goods-backend.exe
+```
+
+```
+# Linux
+SG_WEB_DIR=/opt/shared-goods/web ./shared-goods-backend
+```
+
+iPhone в той же Wi-Fi сети: Safari → `http://<ip-бэкенда>:8080` →
+«Поделиться» → «На экран “Домой”». Приложение и API — один origin:
+запросы работают, CORS не нужен, сервер в настройках профиля менять
+не требуется.
+
+Нюансы http-origin: service worker (офлайн-кэш Flutter) регистрируется
+только на «безопасном» origin (HTTPS/localhost) — с `http://` его нет,
+но на работу приложения это не влияет. Хранилище PWA на iOS живет
+отдельно от Safari.
+
+### Вариант 2: бэкенд за HTTPS (публичная установка)
+
+Если PWA остается на GitHub Pages, бэкенд должен быть доступен по
+HTTPS (домен + сертификат — раздел выше; или туннель):
+
+```
+cloudflared tunnel --url http://127.0.0.1:8080   # выдаст https://….trycloudflare.com
+```
+
+Затем: переменная репозитория `API_BASE_URL` = выданный https-адрес,
+а бэкенду — origin PWA:
+
+```
+SG_CORS_ORIGINS=https://xolotll.github.io ./shared-goods-backend
+```
+
+(без завершающего слеша; для nginx-прокси — как обычно, `SG_TRUST_PROXY=1`).
+Так https-страница ходит на https-API, преflight проходит — PWA работает
+и на iPhone.
+
+За HTTPS-прокси работает и вариант 1: домен бэкенда раздает и приложение
+(`self`), и API — CORS по-прежнему не нужен.
 
 ## Операции
 

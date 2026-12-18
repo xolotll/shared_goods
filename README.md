@@ -53,3 +53,11 @@ flutter test
 Сборка под Android/iOS/Web — как обычно (`flutter build ...`); для веб-сборки
 подключенного к бэкенду приложения включите CORS на сервере
 (`SG_CORS_ORIGINS`, см. README бэкенда).
+
+**PWA на iPhone**: страница по HTTPS не может обращаться к `http://`-бэкенду
+(mixed content) — браузер, и особенно iOS, блокирует такие запросы молча,
+запрос даже не появляется в консоли. Поэтому для сервера домашней сети
+web-версию должен раздавать сам бэкенд (`SG_WEB_DIR`, сборка
+`--dart-define=API_BASE_URL=self`), а для GitHub Pages нужен https-адрес
+API + CORS. Подробности и готовые команды — в
+[backend/README.md, «Web-версия (PWA) и iPhone»](backend/README.md).

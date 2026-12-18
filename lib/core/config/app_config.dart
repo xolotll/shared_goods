@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Конфигурация приложения на старте.
 ///
 /// Подключение бэкенда (каталог backend/ этого репозитория):
@@ -15,8 +17,21 @@
 ///
 /// Пустая строка (`--dart-define=API_BASE_URL=`, например в CI web-
 /// сборки) — локальный демо-режим: данные только на устройстве.
+/// Спец-значение `API_BASE_URL=self` — «бэкенд там же, откуда открыта
+/// страница»: для web-версии, которую раздает сам Go-бэкенд
+/// (`SG_WEB_DIR`). Тогда API и страница — один origin: не нужны ни
+/// CORS, ни HTTPS, а смена IP/порта бэкенда не требует пересборки.
+///
+/// Важно для PWA: страница по HTTPS не может обращаться к http://-адресу
+/// (mixed content) — браузеры, и особенно iOS, блокируют такие запросы
+/// молча: запрос не отправляется вовсе. Поэтому GitHub Pages-сборке
+/// нужен https-бэкенд, а http-серверу домашней сети — раздача web-версии
+/// с того же origin (`self`).
 class AppConfig {
   const AppConfig._();
+
+  /// Спец-значение `API_BASE_URL`: API — origin текущей страницы.
+  static const String selfOrigin = 'self';
 
   /// Адрес Go-бэкенда по умолчанию: ноут в домашней Wi-Fi сети.
   static const String defaultApiBaseUrl = 'http://192.168.1.2:8080';
@@ -25,9 +40,33 @@ class AppConfig {
   ///
   /// `String.fromEnvironment` — константа сборки; нормализация
   /// выполняется один раз здесь.
-  static final String apiBaseUrl = normalize(const String.fromEnvironment(
+  static final String apiBaseUrl = _resolveApiBaseUrl();
+
+  static String _resolveApiBaseUrl() {
+    final raw = const String.fromEnvironment(
       'API_BASE_URL',
-      defaultValue: defaultApiBaseUrl));
+      defaultValue: defaultApiBaseUrl,
+    );
+    if (raw.trim() == selfOrigin) {
+      // Мобильная платформа не имеет «origin страницы» — собираем по
+      // обычному правилу (демо-сервер домашней сети).
+      return kIsWeb ? _pageOrigin() : defaultApiBaseUrl;
+    }
+    return normalize(raw);
+  }
+
+  /// Origin страницы: схема+хост+порт, без пути и параметров.
+  ///
+  /// Для web-версии, открытой с самого бэкенда (SG_WEB_DIR), это и
+  /// есть адрес API. Пустой хост (file://, about:) — страница без
+  /// сервера: остаемся на [defaultApiBaseUrl].
+  static String _pageOrigin() {
+    final uri = Uri.base;
+    if (uri.host.isEmpty) return defaultApiBaseUrl;
+    var origin = '${uri.scheme}://${uri.host}';
+    if (uri.hasPort) origin = '$origin:${uri.port}';
+    return origin;
+  }
 
   /// Работаем с реальным бэкендом?
   static bool get useBackend => apiBaseUrl.isNotEmpty;
