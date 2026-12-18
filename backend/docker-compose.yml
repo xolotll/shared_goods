@@ -11,7 +11,10 @@ services:
       SG_ADDR: :8080
       # Для web-клиента (flutter build web) перечислите его origins:
       # SG_CORS_ORIGINS: https://app.example.com
+      # Раздача web-версии (PWA) с того же origin, что и API:
+      # SG_WEB_DIR: /web
       # За nginx с проксированием ставьте 1 и передавайте X-Forwarded-For:
       # SG_TRUST_PROXY: "1"
     volumes:
       - ./data:/data
+      # Для SG_WEB_DIR: - ./web:/web:ro

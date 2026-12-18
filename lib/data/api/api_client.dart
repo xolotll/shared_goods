@@ -79,6 +79,8 @@ class ApiClient {
     http.Request request;
     try {
       request = http.Request(method, Uri.parse('$baseUrl$path'));
+      debugPrint('API REQUEST: ${request.method} ${request.url}');
+      debugPrint('API BASE URL: $baseUrl');
     } catch (e) {
       throw ApiNetworkException(e);
     }
@@ -97,9 +99,13 @@ class ApiClient {
     http.StreamedResponse streamed;
     try {
       streamed = await _client.send(request).timeout(_timeout);
-    } on Exception catch (e) {
+    } on Exception catch (e, st) {
+      debugPrint('API NETWORK ERROR: $e');
+      debugPrint('$st');
       throw ApiNetworkException(e);
-    } on Error catch (e) {
+    } on Error catch (e, st) {
+      debugPrint('API ERROR: $e');
+      debugPrint('$st');
       throw ApiNetworkException(e);
     }
 
