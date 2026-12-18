@@ -11,6 +11,7 @@ import '../../core/app_providers.dart';
 import '../../core/config/app_config.dart';
 import '../../core/storage/blob_storage.dart';
 import '../../core/ui/feedback.dart';
+import '../../core/ui/theme.dart';
 import '../../core/ui/widgets/common_widgets.dart';
 import '../../core/utils/ids.dart';
 import '../../domain/failures.dart';
@@ -45,17 +46,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Сохранить')),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Сохранить'),
+          ),
         ],
       ),
     );
     if (confirmed != true) return;
     try {
-      await ref.read(authRepositoryProvider).updateProfile(name: controller.text);
+      await ref
+          .read(authRepositoryProvider)
+          .updateProfile(name: controller.text);
     } on AppFailure catch (e) {
       if (mounted) showErrorSnackBar(context, e);
     }
@@ -64,8 +69,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _pickAvatar() async {
     final user = ref.read(sessionProvider).value;
     if (user == null) return;
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, maxWidth: 600, imageQuality: 80);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 600,
+      imageQuality: 80,
+    );
     if (picked == null) return;
     try {
       if (kIsWeb) {
@@ -75,8 +83,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         final ext = picked.mimeType == 'image/png' ? '.png' : '.jpg';
         String photoUrl;
         if (ref.read(apiBaseUrlProvider).isNotEmpty) {
-          final uploaded =
-              await ref.read(photoUploaderProvider).uploadBytes(bytes, 'avatar$ext');
+          final uploaded = await ref
+              .read(photoUploaderProvider)
+              .uploadBytes(bytes, 'avatar$ext');
           if (uploaded == null) {
             if (mounted) {
               showErrorSnackBar(context, 'Не удалось загрузить фото на сервер');
@@ -89,7 +98,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           await defaultBlobStorage.put('$id$ext', bytes);
           photoUrl = '$kBlobPathPrefix$id$ext';
         }
-        await ref.read(authRepositoryProvider).updateProfile(photoUrl: photoUrl);
+        await ref
+            .read(authRepositoryProvider)
+            .updateProfile(photoUrl: photoUrl);
         if (mounted) setState(() {});
         return;
       }
@@ -100,13 +111,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       var photoUrl = saved.path;
       // С подключенным бэкендом аватар грузится на сервер (виден всем).
       if (ref.read(apiBaseUrlProvider).isNotEmpty) {
-        final uploaded =
-            await ref.read(photoUploaderProvider).upload(saved.path);
+        final uploaded = await ref
+            .read(photoUploaderProvider)
+            .upload(saved.path);
         if (uploaded != null) photoUrl = uploaded;
       }
-      await ref
-          .read(authRepositoryProvider)
-          .updateProfile(photoUrl: photoUrl);
+      await ref.read(authRepositoryProvider).updateProfile(photoUrl: photoUrl);
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) showErrorSnackBar(context, 'Не удалось сохранить фото: $e');
@@ -119,8 +129,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// устройстве); кнопка «Вернуть из сборки» откатывает к адресу,
   /// зашитому при компиляции.
   Future<void> _editServerUrl() async {
-    final controller =
-        TextEditingController(text: ref.read(apiBaseUrlProvider));
+    final controller = TextEditingController(
+      text: ref.read(apiBaseUrlProvider),
+    );
     final result = await showDialog<String?>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -152,12 +163,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: const Text('Вернуть из сборки'),
           ),
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(null),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.of(dialogContext).pop(null),
+            child: const Text('Отмена'),
+          ),
           FilledButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text),
-              child: const Text('Сохранить')),
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Сохранить'),
+          ),
         ],
       ),
     );
@@ -181,11 +193,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         content: const Text('Сессия завершится на этом устройстве.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Выйти')),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Выйти'),
+          ),
         ],
       ),
     );
@@ -232,8 +246,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               child: CircleAvatar(
                                 radius: 16,
                                 backgroundColor: scheme.primary,
-                                child: Icon(Icons.photo_camera_outlined,
-                                    size: 16, color: scheme.onPrimary),
+                                child: Icon(
+                                  Icons.photo_camera_outlined,
+                                  size: 16,
+                                  color: scheme.onPrimary,
+                                ),
                               ),
                             ),
                         ],
@@ -247,9 +264,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       Flexible(
                         child: Text(
                           user.name,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
+                          style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -270,11 +285,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-            child: Text('Мои группы (${groups.length})',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600)),
+            child: Text(
+              'Мои группы (${groups.length})',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
           for (final group in groups)
             Card(
@@ -282,16 +297,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 leading: Text(
                   group.name.characters.first.toUpperCase(),
                   style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.primary),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
                 ),
                 title: Text(group.name),
                 subtitle: Text(
-                    'Участников: ${group.memberIds.length}'
-                    '${group.isOwner(user.id) ? ' · вы владелец' : ''}'),
-                trailing: Icon(Icons.chevron_right_rounded,
-                    color: scheme.onSurfaceVariant),
+                  'Участников: ${group.memberIds.length}'
+                  '${group.isOwner(user.id) ? ' · вы владелец' : ''}',
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
                 onTap: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
                     builder: (_) => GroupScreen(groupId: group.id),
@@ -311,12 +330,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ? 'Демо-режим (данные на устройстве)'
                         : ref.watch(apiBaseUrlProvider),
                   ),
-                  trailing: Icon(Icons.chevron_right_rounded,
-                      color: scheme.onSurfaceVariant),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   onTap: _editServerUrl,
                 ),
               ],
             ),
+          ),
+          _ThemeCard(
+            selectedArgb: ref.watch(themeSeedProvider),
+            onSelect: (argb) => ref.read(setThemeSeedColorProvider)(argb),
           ),
           const SizedBox(height: 8),
           Card(
@@ -336,13 +361,115 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               'Режим синхронизации зависит от адреса сервера (Профиль → '
               '«Сервер»). Подключение Firebase/Supabase — точками расширения '
               'репозиториев, см. README.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.outline,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.outline),
               textAlign: TextAlign.center,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Настройка «Оформление»: выбор основного цвета приложения.
+///
+/// Цвет применяется мгновенно (тема пересобирается в MaterialApp) и
+/// сохраняется в настройках устройства.
+class _ThemeCard extends StatelessWidget {
+  const _ThemeCard({required this.selectedArgb, required this.onSelect});
+
+  final int selectedArgb;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.palette_outlined, size: 20, color: scheme.primary),
+                const SizedBox(width: 10),
+                Text(
+                  'Основной цвет',
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Кнопки, акценты и индикаторы — применяется сразу',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final preset in seedColorPresets)
+                  _SeedColorSwatch(
+                    preset: preset,
+                    selected: preset.argb == selectedArgb,
+                    onTap: () => onSelect(preset.argb),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Кружок-пресет основного цвета; выбранный — с галочкой и обводкой.
+class _SeedColorSwatch extends StatelessWidget {
+  const _SeedColorSwatch({
+    required this.preset,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SeedColorPreset preset;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: preset.label,
+      button: true,
+      selected: selected,
+      child: Tooltip(
+        message: preset.label,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: preset.color,
+              border: Border.all(
+                color: selected ? scheme.onSurface : Colors.transparent,
+                width: 2.5,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: selected
+                ? Icon(Icons.check_rounded, size: 22, color: scheme.surface)
+                : null,
+          ),
+        ),
       ),
     );
   }

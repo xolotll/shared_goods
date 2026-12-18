@@ -36,11 +36,9 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
     setState(() => _sending = true);
     try {
       final me = ref.read(sessionProvider).value!;
-      await ref.read(commentRepositoryProvider).addComment(
-            productId: widget.productId,
-            authorId: me.id,
-            text: text,
-          );
+      await ref
+          .read(commentRepositoryProvider)
+          .addComment(productId: widget.productId, authorId: me.id, text: text);
       _input.clear();
     } on AppFailure catch (e) {
       if (mounted) showErrorSnackBar(context, e);
@@ -62,9 +60,7 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
         children: [
           Text(
             'Комментарии (${comments.length})',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
+            style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
@@ -72,16 +68,14 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
             Text(
               'Обсудите товар: что понравилось, что смущает, кто что голосовал.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             )
           else
             for (final comment in comments)
               _CommentTile(
                 comment: comment,
-                author: ref
-                    .watch(storeProvider)
-                    .userById(comment.authorId),
+                author: ref.watch(storeProvider).userById(comment.authorId),
                 isMine: me?.id == comment.authorId,
                 onEdit: () => _edit(comment),
                 onDelete: () => _delete(comment),
@@ -104,8 +98,7 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
                             child: SizedBox(
                               width: 18,
                               height: 18,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             ),
                           )
                         : IconButton(
@@ -138,18 +131,22 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Сохранить')),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Сохранить'),
+          ),
         ],
       ),
     );
     if (confirmed != true) return;
     try {
       final me = ref.read(sessionProvider).value!;
-      await ref.read(commentRepositoryProvider).updateComment(
+      await ref
+          .read(commentRepositoryProvider)
+          .updateComment(
             commentId: comment.id,
             actorId: me.id,
             text: controller.text,
@@ -166,12 +163,14 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
         title: const Text('Удалить комментарий?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Удалить'),
           ),
         ],
@@ -180,10 +179,9 @@ class _CommentsSectionState extends ConsumerState<CommentsSection> {
     if (confirmed != true) return;
     try {
       final me = ref.read(sessionProvider).value!;
-      await ref.read(commentRepositoryProvider).deleteComment(
-            commentId: comment.id,
-            actorId: me.id,
-          );
+      await ref
+          .read(commentRepositoryProvider)
+          .deleteComment(commentId: comment.id, actorId: me.id);
     } on AppFailure catch (e) {
       if (mounted) showErrorSnackBar(context, e);
     }
@@ -227,27 +225,39 @@ class _CommentTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        (author?.name ?? 'Участник') + (isMine ? ' (вы)' : ''),
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                      // Flexible: длинное имя автора обрезается, а не
+                      // переполняет строку («pixel overflowed on the right»).
+                      Flexible(
+                        child: Text(
+                          (author?.name ?? 'Участник') +
+                              (isMine ? ' (вы)' : ''),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         relativeTime(comment.createdAt) +
                             (comment.isEdited ? ' · изменён' : ''),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                       const Spacer(),
                       if (isMine) ...[
-                        _iconAction(context, Icons.edit_outlined, 'Изменить',
-                            onEdit),
-                        _iconAction(context, Icons.delete_outline_rounded,
-                            'Удалить', onDelete),
+                        _iconAction(
+                          context,
+                          Icons.edit_outlined,
+                          'Изменить',
+                          onEdit,
+                        ),
+                        _iconAction(
+                          context,
+                          Icons.delete_outline_rounded,
+                          'Удалить',
+                          onDelete,
+                        ),
                       ],
                     ],
                   ),
@@ -263,13 +273,20 @@ class _CommentTile extends StatelessWidget {
   }
 
   Widget _iconAction(
-      BuildContext context, IconData icon, String tooltip, VoidCallback? onTap) {
+    BuildContext context,
+    IconData icon,
+    String tooltip,
+    VoidCallback? onTap,
+  ) {
     return IconButton(
       visualDensity: VisualDensity.compact,
       tooltip: tooltip,
       onPressed: onTap,
-      icon: Icon(icon,
-          size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      icon: Icon(
+        icon,
+        size: 16,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }

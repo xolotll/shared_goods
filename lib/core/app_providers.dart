@@ -26,11 +26,14 @@ import '../domain/repositories/rating_repository.dart';
 import '../domain/sync/remote_data_source.dart';
 import '../features/groups/invite_links.dart' show webBaseUrlOf;
 import 'storage/key_value_storage.dart';
+import 'ui/theme.dart';
 
 /// Хранилище «ключ-строка»: SharedPreferences в приложении,
 /// in-memory в тестах. Переопределяется в main().
 final storageProvider = Provider<KeyValueStorage>((ref) {
-  throw UnimplementedError('storageProvider должен быть переопределен в main()');
+  throw UnimplementedError(
+    'storageProvider должен быть переопределен в main()',
+  );
 });
 
 /// Ключ сохраненного адреса сервера (настройка «Сервер» в профиле).
@@ -48,6 +51,29 @@ final apiBaseUrlProvider = StateProvider<String>((ref) {
 /// Работаем с реальным бэкендом (по текущему адресу)?
 bool useBackendOf(Ref ref) => ref.watch(apiBaseUrlProvider).isNotEmpty;
 
+/// Ключ сохраненного основного цвета (настройка «Оформление» в профиле).
+const String kThemeSeedColorKey = 'theme_seed_color_v1';
+
+/// Основной цвет приложения: ARGB выбранного пресета. Не задан —
+/// стандартный индиго ([AppTheme.defaultSeed]). Подключается в
+/// MaterialApp (app.dart); смена значения перекрашивает всё приложение.
+final themeSeedProvider = StateProvider<int>((ref) {
+  final stored = ref.watch(storageProvider).read(kThemeSeedColorKey);
+  final parsed = stored == null || stored.isEmpty ? null : int.tryParse(stored);
+  return parsed ?? AppTheme.defaultSeed.toARGB32();
+});
+
+/// Применение основного цвета (настройка «Оформление» в профиле):
+/// сохраняет в хранилище и перестраивает тему.
+final setThemeSeedColorProvider = Provider<Future<void> Function(int argb)>((
+  ref,
+) {
+  return (int argb) async {
+    await ref.read(storageProvider).write(kThemeSeedColorKey, '$argb');
+    ref.read(themeSeedProvider.notifier).state = argb;
+  };
+});
+
 /// Применение нового адреса сервера (настройка «Сервер» в профиле):
 /// сохраняет в хранилище и перестраивает зависимые провайдеры.
 ///
@@ -56,8 +82,7 @@ bool useBackendOf(Ref ref) => ref.watch(apiBaseUrlProvider).isNotEmpty;
 /// Очередь несинхронизированных изменений сбрасывается: операции
 /// адресованы старому серверу, который их либо не примет, либо это
 /// чужие для него данные.
-final setApiBaseUrlProvider =
-    Provider<Future<void> Function(String)>((ref) {
+final setApiBaseUrlProvider = Provider<Future<void> Function(String)>((ref) {
   return (String rawUrl) async {
     final url = AppConfig.normalize(rawUrl);
     final storage = ref.read(storageProvider);
@@ -138,7 +163,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
 
 /// Статус синхронизации (индикатор облака в UI).
 final syncStatusProvider = StreamProvider<SyncStatus>(
-    (ref) => ref.watch(syncServiceProvider).status);
+  (ref) => ref.watch(syncServiceProvider).status,
+);
 
 // --- Репозитории (единственные точки доступа UI к данным) ---
 
@@ -163,10 +189,7 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
     client.onUnauthorized = repo.handleUnauthorized;
     return repo;
   }
-  return LocalAuthRepository(
-    storage: ref.watch(storageProvider),
-    store: store,
-  );
+  return LocalAuthRepository(storage: ref.watch(storageProvider), store: store);
 });
 
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {

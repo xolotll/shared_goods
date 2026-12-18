@@ -13,6 +13,9 @@ class SharedGoodsApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Основной цвет настраивается в профиле («Оформление») и применяется
+    // к светлой и темной темам сразу, без перезапуска.
+    final seedColor = Color(ref.watch(themeSeedProvider));
     return MaterialApp(
       title: 'SharedGoods',
       debugShowCheckedModeBanner: false,
@@ -23,8 +26,8 @@ class SharedGoodsApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(seedColor: seedColor),
+      darkTheme: AppTheme.dark(seedColor: seedColor),
       home: const InviteLinkGate(child: RootScreen()),
     );
   }
@@ -38,9 +41,8 @@ class RootScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bootstrap = ref.watch(bootstrapProvider);
     return bootstrap.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) => Scaffold(
         body: ErrorView(
           message: 'Не удалось загрузить данные: $e',

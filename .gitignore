@@ -51,3 +51,6 @@ app.*.map.json
 backend/shared-goods-backend*
 backend/data/
 backend/*.log
+
+# Go backend запущен из корня репозитория: данные (state.json, фото)
+/data/

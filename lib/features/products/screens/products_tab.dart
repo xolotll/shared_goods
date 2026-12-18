@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_providers.dart';
 import '../../../core/ui/feedback.dart';
+import '../../../core/ui/widgets/common_widgets.dart';
 import '../../../domain/models/product.dart';
 import '../../auth/providers.dart';
 import '../../categories/providers.dart';
@@ -56,9 +57,9 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
 
     final products = ref.watch(productsProvider(widget.groupId)).value ?? [];
     final charMap = ref.watch(characteristicMapProvider(widget.groupId));
-    final ratings =
-        ref.watch(groupRatingsProvider(widget.groupId)).value ?? [];
-    final categories = ref.watch(categoriesProvider(widget.groupId)).value ?? [];
+    final ratings = ref.watch(groupRatingsProvider(widget.groupId)).value ?? [];
+    final categories =
+        ref.watch(categoriesProvider(widget.groupId)).value ?? [];
     final categoriesById = {for (final c in categories) c.id: c};
 
     // Сводка по каждому товару.
@@ -115,6 +116,9 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
 
     visible.sort(compareTo);
 
+    // Pull-to-refresh: полный цикл синхронизации (очередь -> снимок).
+    Future<void> refresh() => ref.read(syncServiceProvider).refresh();
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
@@ -122,9 +126,11 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
         // и два FAB с одинаковым дефолтным Hero-тегом ломают анимации
         // переходов (в т.ч. закрытие форм) исключением «multiple heroes».
         heroTag: null,
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ProductFormScreen(groupId: widget.groupId),
-        )),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ProductFormScreen(groupId: widget.groupId),
+          ),
+        ),
         icon: const Icon(Icons.add),
         label: const Text('Товар'),
       ),
@@ -151,41 +157,37 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
               onChanged: (_) => setState(() {}),
             ),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          // Высота ряда чипов — по содержимому (Row), а не фиксированная:
+          // при крупном системном шрифте чипы выше 44px, и жесткий
+          // SizedBox вызывал бы «pixel overflowed on the bottom».
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: const Text('Неоцененные мной'),
-                    selected: _onlyUnrated,
-                    onSelected: (v) => setState(() => _onlyUnrated = v),
+                FilterChip(
+                  label: const Text('Неоцененные мной'),
+                  selected: _onlyUnrated,
+                  onSelected: (v) => setState(() => _onlyUnrated = v),
+                  showCheckmark: false,
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  label: const Text('Все категории'),
+                  selected: _categoryFilter == null,
+                  onSelected: (_) => setState(() => _categoryFilter = null),
+                  showCheckmark: false,
+                ),
+                for (final category in categories) ...[
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: Text('${category.emoji} ${category.name}'),
+                    selected: _categoryFilter == category.id,
+                    onSelected: (_) =>
+                        setState(() => _categoryFilter = category.id),
                     showCheckmark: false,
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: const Text('Все категории'),
-                    selected: _categoryFilter == null,
-                    onSelected: (_) => setState(() => _categoryFilter = null),
-                    showCheckmark: false,
-                  ),
-                ),
-                for (final category in categories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text('${category.emoji} ${category.name}'),
-                      selected: _categoryFilter == category.id,
-                      onSelected: (_) =>
-                          setState(() => _categoryFilter = category.id),
-                      showCheckmark: false,
-                    ),
-                  ),
+                ],
               ],
             ),
           ),
@@ -197,8 +199,8 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
                   child: Text(
                     '${visible.length} из ${products.length}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 PopupMenuButton<ProductSortMode>(
@@ -213,8 +215,10 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
                     children: [
                       const Icon(Icons.sort_rounded, size: 18),
                       const SizedBox(width: 4),
-                      Text(_sort.label,
-                          style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        _sort.label,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                       const Icon(Icons.arrow_drop_down_rounded, size: 18),
                     ],
                   ),
@@ -225,37 +229,43 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
           const SizedBox(height: 4),
           Expanded(
             child: products.isEmpty
-                ? _emptyForNoProducts(context)
+                ? PullToRefreshBox(
+                    onRefresh: refresh,
+                    child: _emptyForNoProducts(context),
+                  )
                 : visible.isEmpty
-                    ? EmptyState(
-                        icon: Icons.filter_alt_off_outlined,
-                        title: 'Ничего не нашлось',
-                        message:
-                            'Под фильтры не попал ни один товар — попробуйте '
-                            'изменить условия или добавить новый товар.',
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(0, 4, 0, 96),
-                        itemCount: visible.length,
-                        itemBuilder: (context, index) {
-                          final product = visible[index];
-                          return ProductCard(
-                            product: product,
-                            summary: summaries[product.id]!,
-                            category:
-                                categoriesById[product.categoryId],
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => ProductDetailScreen(
-                                  productId: product.id,
-                                ),
-                              ),
+                ? PullToRefreshBox(
+                    onRefresh: refresh,
+                    child: EmptyState(
+                      icon: Icons.filter_alt_off_outlined,
+                      title: 'Ничего не нашлось',
+                      message:
+                          'Под фильтры не попал ни один товар — попробуйте '
+                          'изменить условия или добавить новый товар.',
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: refresh,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(0, 4, 0, 96),
+                      itemCount: visible.length,
+                      itemBuilder: (context, index) {
+                        final product = visible[index];
+                        return ProductCard(
+                          product: product,
+                          summary: summaries[product.id]!,
+                          category: categoriesById[product.categoryId],
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ProductDetailScreen(productId: product.id),
                             ),
-                            onLongPress: () =>
-                                _confirmDelete(context, product),
-                          );
-                        },
-                      ),
+                          ),
+                          onLongPress: () => _confirmDelete(context, product),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),
@@ -271,9 +281,11 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
           'характеристики подтянутся автоматически, и каждый участник '
           'сможет выставить свои оценки.',
       actionLabel: 'Добавить товар',
-      onAction: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ProductFormScreen(groupId: widget.groupId),
-      )),
+      onAction: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductFormScreen(groupId: widget.groupId),
+        ),
+      ),
     );
   }
 
@@ -283,15 +295,18 @@ class _ProductsTabState extends ConsumerState<ProductsTab> {
       builder: (dialogContext) => AlertDialog(
         title: Text('Удалить «${product.name}»?'),
         content: const Text(
-            'Удалятся все оценки и комментарии к этому товару.'),
+          'Удалятся все оценки и комментарии к этому товару.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Удалить'),
           ),
         ],

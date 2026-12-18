@@ -72,35 +72,40 @@ class ProductDetailScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Редактировать товар',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ProductFormScreen(
-                groupId: product.groupId,
-                productId: product.id,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ProductFormScreen(
+                  groupId: product.groupId,
+                  productId: product.id,
+                ),
               ),
-            )),
+            ),
             icon: const Icon(Icons.edit_outlined),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
-        children: [
-          _Header(product: product, categoryEmoji: category?.emoji),
-          _SummaryStrip(summary: summary),
-          if (summary.hideFromMe)
-            _LockedBanner(progress: summary),
-          _InfoSection(product: product, infoCharacteristics: info),
-          _RatingSection(
-            product: product,
-            characteristics: evaluated,
-            byUserThenChar: byUserThenChar,
-            members: members,
-            summary: summary,
-            currentUserId: meNonNull.id,
-          ),
-          CommentsSection(productId: product.id),
-          const SizedBox(height: 8),
-        ],
+      body: RefreshIndicator(
+        // Pull-to-refresh: полный цикл синхронизации (очередь -> снимок).
+        onRefresh: () => ref.read(syncServiceProvider).refresh(),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+          children: [
+            _Header(product: product, categoryEmoji: category?.emoji),
+            _SummaryStrip(summary: summary),
+            if (summary.hideFromMe) _LockedBanner(progress: summary),
+            _InfoSection(product: product, infoCharacteristics: info),
+            _RatingSection(
+              product: product,
+              characteristics: evaluated,
+              byUserThenChar: byUserThenChar,
+              members: members,
+              summary: summary,
+              currentUserId: meNonNull.id,
+            ),
+            CommentsSection(productId: product.id),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
@@ -130,9 +135,7 @@ class _Header extends StatelessWidget {
               Expanded(
                 child: Text(
                   product.name,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
+                  style: Theme.of(context).textTheme.headlineSmall
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -157,7 +160,9 @@ class _Header extends StatelessWidget {
                 ),
               if (product.notes != null && product.notes!.isNotEmpty)
                 _InfoPill(
-                    icon: Icons.sticky_note_2_outlined, text: product.notes!),
+                  icon: Icons.sticky_note_2_outlined,
+                  text: product.notes!,
+                ),
             ],
           ),
         ),
@@ -181,11 +186,7 @@ class _Header extends StatelessWidget {
 }
 
 class _InfoPill extends StatelessWidget {
-  const _InfoPill({
-    required this.icon,
-    required this.text,
-    this.onTap,
-  });
+  const _InfoPill({required this.icon, required this.text, this.onTap});
 
   final IconData icon;
   final String text;
@@ -218,7 +219,11 @@ class _InfoPill extends StatelessWidget {
       ),
     );
     return onTap != null
-        ? InkWell(onTap: onTap, borderRadius: BorderRadius.circular(10), child: child)
+        ? InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: child,
+          )
         : child;
   }
 }
@@ -248,14 +253,19 @@ class _SummaryStrip extends StatelessWidget {
                 child: summary.hideFromMe
                     ? Column(
                         children: [
-                          Icon(Icons.lock_outline_rounded,
-                              color: scheme.onSurfaceVariant, size: 20),
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            color: scheme.onSurfaceVariant,
+                            size: 20,
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             'Общая — скрыта\nпока не оцените',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                fontSize: 11, color: scheme.onSurfaceVariant),
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       )
@@ -268,20 +278,24 @@ class _SummaryStrip extends StatelessWidget {
                 child: summary.hideFromMe
                     ? const SizedBox.shrink()
                     : summary.disputed
-                        ? DivergenceBadge(divergence: summary.divergence)
-                        : Column(
-                            children: [
-                              Icon(Icons.handshake_rounded,
-                                  color: scheme.primary.withValues(alpha: 0.7),
-                                  size: 20),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Мнения сходятся',
-                                style: TextStyle(
-                                    fontSize: 11, color: scheme.outline),
-                              ),
-                            ],
+                    ? DivergenceBadge(divergence: summary.divergence)
+                    : Column(
+                        children: [
+                          Icon(
+                            Icons.handshake_rounded,
+                            color: scheme.primary.withValues(alpha: 0.7),
+                            size: 20,
                           ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Мнения сходятся',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.outline,
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -315,7 +329,9 @@ class _LockedBanner extends StatelessWidget {
                   'характеристикам (${progress.myRatedCount} из ${progress.evaluatedCount}), '
                   'чтобы увидеть мнения других участников и общие средние.',
                   style: TextStyle(
-                      fontSize: 13, color: scheme.onSecondaryContainer),
+                    fontSize: 13,
+                    color: scheme.onSecondaryContainer,
+                  ),
                 ),
               ),
             ],
@@ -327,7 +343,10 @@ class _LockedBanner extends StatelessWidget {
 }
 
 class _InfoSection extends StatelessWidget {
-  const _InfoSection({required this.product, required this.infoCharacteristics});
+  const _InfoSection({
+    required this.product,
+    required this.infoCharacteristics,
+  });
 
   final Product product;
   final List<Characteristic> infoCharacteristics;
@@ -344,11 +363,11 @@ class _InfoSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Справочные данные',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w600)),
+              Text(
+                'Справочные данные',
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               for (final c in infoCharacteristics)
                 Padding(
@@ -358,16 +377,21 @@ class _InfoSection extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: 150,
-                        child: Text(c.name,
-                            style: TextStyle(
-                                color: scheme.onSurfaceVariant,
-                                fontSize: 13)),
+                        child: Text(
+                          c.name,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: Text(
                           product.infoValues[c.id] ?? '—',
                           style: TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w600),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -423,17 +447,15 @@ class _RatingSection extends ConsumerWidget {
         children: [
           Text(
             'Оценки',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
+            style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(
             'Ваша оценка сразу участвует в среднем; чужие видно справа.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 8),
           for (final c in characteristics)
@@ -481,15 +503,19 @@ class _CharacteristicRatingCard extends ConsumerWidget {
         if (member.id == currentUserId) continue;
         final r = byUserThenChar[member.id]?[characteristic.id];
         if (r == null) continue;
-        others.add(OthersRatingEntry(
-          userId: member.id,
-          userName: member.name,
-          userPhotoUrl: member.photoUrl,
-          points: r.points,
-        ));
+        others.add(
+          OthersRatingEntry(
+            userId: member.id,
+            userName: member.name,
+            userPhotoUrl: member.photoUrl,
+            points: r.points,
+          ),
+        );
       }
     }
-    final average = hidden ? null : RatingMath.characteristicAverage(characteristic, byUserThenChar);
+    final average = hidden
+        ? null
+        : RatingMath.characteristicAverage(characteristic, byUserThenChar);
 
     return Card(
       child: Padding(
@@ -502,9 +528,7 @@ class _CharacteristicRatingCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     characteristic.name,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
+                    style: Theme.of(context).textTheme.titleSmall
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -520,8 +544,11 @@ class _CharacteristicRatingCard extends ConsumerWidget {
                           characteristicId: characteristic.id,
                           userId: currentUserId,
                         ),
-                    icon: Icon(Icons.close_rounded,
-                        size: 16, color: scheme.outline),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                      color: scheme.outline,
+                    ),
                   ),
               ],
             ),
@@ -529,7 +556,9 @@ class _CharacteristicRatingCard extends ConsumerWidget {
             RatingField(
               characteristic: characteristic,
               currentPoints: minePoints,
-              onChanged: (points) => ref.read(ratingRepositoryProvider).setRating(
+              onChanged: (points) => ref
+                  .read(ratingRepositoryProvider)
+                  .setRating(
                     productId: product.id,
                     characteristicId: characteristic.id,
                     userId: currentUserId,

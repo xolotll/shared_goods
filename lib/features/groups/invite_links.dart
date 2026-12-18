@@ -43,11 +43,18 @@ String buildInviteLink(String code, {String? webBaseUrl}) {
 ///
 /// Параметры базового адреса (в т.ч. уже открытый `?invite=...`)
 /// заменяются: ссылка всегда ведет на «чистую» страницу приложения.
+/// Uri собирается заново (а не через replace(fragment: '')), иначе в
+/// toString остается хвостовой «#».
 String webInviteLinkOf(String baseUrl, String code) {
   final uri = Uri.parse(baseUrl);
-  return uri
-      .replace(queryParameters: {kInviteQueryParam: code}, fragment: '')
-      .toString();
+  return Uri(
+    scheme: uri.scheme,
+    userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    path: uri.path.isEmpty ? '/' : uri.path,
+    queryParameters: {kInviteQueryParam: code},
+  ).toString();
 }
 
 /// Код приглашения из ссылки или null, если это не ссылка-приглашение.

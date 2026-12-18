@@ -27,40 +27,45 @@ class GroupMembersTab extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 8, 0, 32),
-      children: [
-        _InviteCard(group: group, isOwner: group.isOwner(me?.id ?? '')),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Состав группы — ${members.length}',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+    // Pull-to-refresh: полный цикл синхронизации (очередь -> снимок).
+    Future<void> refresh() => ref.read(syncServiceProvider).refresh();
+
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 32),
+        children: [
+          _InviteCard(group: group, isOwner: group.isOwner(me?.id ?? '')),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              'Состав группы — ${members.length}',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        for (final member in members)
-          _MemberTile(
-            member: member,
-            isOwner: member.id == group.ownerId,
-            isMe: member.id == me?.id,
+          const SizedBox(height: 4),
+          for (final member in members)
+            _MemberTile(
+              member: member,
+              isOwner: member.id == group.ownerId,
+              isMe: member.id == me?.id,
+            ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              'Демо-режим: зарегистрируйте второй аккаунт на этом же '
+              'устройстве и войдите в группу по коду — так можно проверить '
+              'совместные оценки и расхождения.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Демо-режим: зарегистрируйте второй аккаунт на этом же '
-            'устройстве и войдите в группу по коду — так можно проверить '
-            'совместные оценки и расхождения.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -78,8 +83,10 @@ class _InviteCard extends ConsumerWidget {
     // Настоящая https-ссылка на web-версию приложения: открывается в
     // любом браузере и мессенджере, а на Android с опубликованным
     // assetlinks.json — и в установленном приложении.
-    final link = buildInviteLink(code,
-        webBaseUrl: ref.watch(inviteWebBaseUrlProvider));
+    final link = buildInviteLink(
+      code,
+      webBaseUrl: ref.watch(inviteWebBaseUrlProvider),
+    );
 
     return Card(
       child: Padding(
@@ -91,17 +98,18 @@ class _InviteCard extends ConsumerWidget {
               children: [
                 Icon(Icons.vpn_key_outlined, color: scheme.primary),
                 const SizedBox(width: 8),
-                Text('Код приглашения',
-                    style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  'Код приглашения',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ],
             ),
             const SizedBox(height: 4),
             Text(
               'Передайте его друзьям — или отправьте ссылку: она откроет '
               'приложение и подставит код автоматически.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             Row(
@@ -109,7 +117,9 @@ class _InviteCard extends ConsumerWidget {
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer.withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(12),
@@ -144,9 +154,9 @@ class _InviteCard extends ConsumerWidget {
                   child: Text(
                     link,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.primary,
-                          decoration: TextDecoration.underline,
-                        ),
+                      color: scheme.primary,
+                      decoration: TextDecoration.underline,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -166,7 +176,9 @@ class _InviteCard extends ConsumerWidget {
                 child: TextButton.icon(
                   onPressed: () async {
                     try {
-                      await ref.read(groupRepositoryProvider).regenerateInviteCode(
+                      await ref
+                          .read(groupRepositoryProvider)
+                          .regenerateInviteCode(
                             groupId: group.id,
                             actorId: group.ownerId,
                           );
@@ -212,16 +224,13 @@ class _MemberTile extends StatelessWidget {
                 children: [
                   Text(
                     member.name + (isMe ? ' (вы)' : ''),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
+                    style: Theme.of(context).textTheme.titleSmall
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   Text(
                     member.email,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -229,8 +238,10 @@ class _MemberTile extends StatelessWidget {
             ),
             if (isOwner)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.tertiaryContainer,
                   borderRadius: BorderRadius.circular(10),

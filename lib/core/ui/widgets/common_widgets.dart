@@ -4,6 +4,33 @@ import '../../../domain/models/user_profile.dart';
 import '../theme.dart';
 import 'app_image.dart';
 
+/// Pull-to-refresh вокруг НЕскроллируемого содержимого (пустые состояния,
+/// ошибки, короткие списки): RefreshIndicator требует скроллируемый
+/// потомок, иначе жест «потянуть вниз» не срабатывает.
+///
+/// Для обычных списков оборачивайте их в RefreshIndicator напрямую.
+class PullToRefreshBox extends StatelessWidget {
+  const PullToRefreshBox({
+    super.key,
+    required this.onRefresh,
+    required this.child,
+  });
+
+  final RefreshCallback onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [SliverFillRemaining(hasScrollBody: false, child: child)],
+      ),
+    );
+  }
+}
+
 /// Аватар пользователя: фото (локальный файл или URL с бэкенда) или инициалы.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({super.key, this.user, this.size = 40, this.photoUrl});
@@ -74,10 +101,7 @@ class ScoreBadge extends StatelessWidget {
           ),
           Text(
             label,
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 10,
-            ),
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 10),
           ),
         ],
       ),
@@ -101,7 +125,9 @@ class DivergenceBadge extends StatelessWidget {
           'Мнения разошлись на ${formatScore(divergence)} балла — товар «спорный»',
       child: Container(
         padding: EdgeInsets.symmetric(
-            horizontal: compact ? 7 : 10, vertical: compact ? 4 : 6),
+          horizontal: compact ? 7 : 10,
+          vertical: compact ? 4 : 6,
+        ),
         decoration: BoxDecoration(
           color: scheme.tertiaryContainer,
           borderRadius: BorderRadius.circular(10),
@@ -109,8 +135,11 @@ class DivergenceBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.warning_amber_rounded,
-                size: compact ? 14 : 16, color: scheme.onTertiaryContainer),
+            Icon(
+              Icons.warning_amber_rounded,
+              size: compact ? 14 : 16,
+              color: scheme.onTertiaryContainer,
+            ),
             if (!compact) ...[
               const SizedBox(width: 4),
               Text(
@@ -139,9 +168,16 @@ class HiddenScoresPlaceholder extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.lock_outline_rounded, size: 14, color: scheme.onSurfaceVariant),
+        Icon(
+          Icons.lock_outline_rounded,
+          size: 14,
+          color: scheme.onSurfaceVariant,
+        ),
         const SizedBox(width: 4),
-        Text('скрыто', style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+        Text(
+          'скрыто',
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        ),
       ],
     );
   }
@@ -184,7 +220,9 @@ String relativeTime(DateTime time, [DateTime? now]) {
     final n = diff.inMinutes;
     final last = n % 10;
     final pre = n % 100 >= 11 && n % 100 <= 14 ? 0 : last;
-    final word = pre == 1 ? 'минуту' : (pre >= 2 && pre <= 4 ? 'минуты' : 'минут');
+    final word = pre == 1
+        ? 'минуту'
+        : (pre >= 2 && pre <= 4 ? 'минуты' : 'минут');
     return '$n $word назад';
   }
   if (diff.inHours < 24) {
@@ -195,8 +233,18 @@ String relativeTime(DateTime time, [DateTime? now]) {
     return '$n $word назад';
   }
   const months = [
-    'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+    'янв',
+    'фев',
+    'мар',
+    'апр',
+    'мая',
+    'июн',
+    'июл',
+    'авг',
+    'сен',
+    'окт',
+    'ноя',
+    'дек',
   ];
   final monthName = months[time.month - 1];
   return time.year == nowValue.year

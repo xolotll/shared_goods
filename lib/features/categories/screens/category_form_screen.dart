@@ -55,17 +55,19 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
           final c = repo.characteristicById(id);
           if (c == null) continue;
           _originalIds.add(id);
-          _rows.add(_CharRow(
-            CharacteristicDraft(
-              name: c.name,
-              type: c.type,
-              infoKind: c.infoKind,
-              scale: c.scale,
-              weight: c.weight,
-              existingId: c.id,
+          _rows.add(
+            _CharRow(
+              CharacteristicDraft(
+                name: c.name,
+                type: c.type,
+                infoKind: c.infoKind,
+                scale: c.scale,
+                weight: c.weight,
+                existingId: c.id,
+              ),
+              wasInCategory: true,
             ),
-            wasInCategory: true,
-          ));
+          );
         }
       }
     }
@@ -85,10 +87,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       }
       _rows
         ..clear()
-        ..addAll(template.characteristics.map((d) => _CharRow(
-              d.copyWith(),
-              wasInCategory: false,
-            )));
+        ..addAll(
+          template.characteristics.map(
+            (d) => _CharRow(d.copyWith(), wasInCategory: false),
+          ),
+        );
     });
   }
 
@@ -96,7 +99,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     if (_busy) return;
     if (_name.text.trim().isEmpty) {
       showErrorSnackBar(
-          context, const ValidationFailure('Введите название категории'));
+        context,
+        const ValidationFailure('Введите название категории'),
+      );
       return;
     }
     setState(() => _busy = true);
@@ -114,27 +119,34 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
           final id = row.draft.existingId;
           if (id == null) continue;
           await repo.updateCharacteristic(
-              characteristicId: id, draft: row.draft);
+            characteristicId: id,
+            draft: row.draft,
+          );
         }
         // Открепить удаленные из списка.
-        final presentIds =
-            _rows.map((r) => r.draft.existingId).whereType<String>().toSet();
+        final presentIds = _rows
+            .map((r) => r.draft.existingId)
+            .whereType<String>()
+            .toSet();
         for (final id in _originalIds.difference(presentIds)) {
           await repo.detachCharacteristicFromCategory(
-              categoryId: categoryId, characteristicId: id);
+            categoryId: categoryId,
+            characteristicId: id,
+          );
         }
         // Добавить новые.
         for (final row in _rows.where((r) => r.draft.existingId == null)) {
           await repo.attachCharacteristicToCategory(
-              categoryId: categoryId, draft: row.draft);
+            categoryId: categoryId,
+            draft: row.draft,
+          );
         }
       } else {
         await repo.createCategory(
           groupId: widget.groupId,
           name: _name.text,
           emoji: _emoji,
-          characteristics:
-              _rows.map((r) => r.draft).toList(growable: false),
+          characteristics: _rows.map((r) => r.draft).toList(growable: false),
         );
       }
       if (mounted) Navigator.of(context).pop();
@@ -173,13 +185,18 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (!widget.isEditing) ...[
-            Text('Шаблоны — можно отредактировать как угодно',
-                style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              'Шаблоны — можно отредактировать как угодно',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 84,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
+            // Высота карточек шаблона — по содержимому (Row), а не
+            // фиксированная: при крупном системном шрифте текст выше
+            // прежних 84px, и жесткий контейнер давал бы
+            // «pixel overflowed on the bottom».
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
                 children: [
                   for (final template in CategoryTemplates.catalog)
                     Padding(
@@ -191,21 +208,28 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                           width: 120,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: scheme.primaryContainer.withValues(alpha: 0.5),
+                            color: scheme.primaryContainer.withValues(
+                              alpha: 0.5,
+                            ),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(template.emoji,
-                                  style: const TextStyle(fontSize: 22)),
-                              const Spacer(),
+                              Text(
+                                template.emoji,
+                                style: const TextStyle(fontSize: 22),
+                              ),
+                              const SizedBox(height: 6),
                               Text(
                                 template.name,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w600, fontSize: 13),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
                               ),
                             ],
                           ),
@@ -225,8 +249,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
               labelText: 'Название категории',
               prefixIcon: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(_emoji,
-                    style: const TextStyle(fontSize: 22), textAlign: TextAlign.center),
+                child: Text(
+                  _emoji,
+                  style: const TextStyle(fontSize: 22),
+                  textAlign: TextAlign.center,
+                ),
               ),
               suffixIcon: IconButton(
                 tooltip: 'Выбрать иконку',
@@ -239,8 +266,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
           Row(
             children: [
               Expanded(
-                  child: Text('Характеристики (${_rows.length})',
-                      style: Theme.of(context).textTheme.titleMedium)),
+                child: Text(
+                  'Характеристики (${_rows.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
               TextButton.icon(
                 onPressed: _addCharacteristic,
                 icon: const Icon(Icons.add, size: 18),
@@ -254,9 +284,8 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
               'Оценочные характеристики («Шкала 1–5», «Шкала 1–10», «Да/Нет») '
               'участвуют в расчете рейтинга, справочные («Цена», «Ссылка») — '
               'просто показываются в карточке товара.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             )
           else
             ..._rows.map((row) => _rowTile(context, row)),
@@ -270,24 +299,27 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     final typeLabel = switch (row.draft.type) {
       CharacteristicType.scale5 => 'Шкала 1–5',
       CharacteristicType.scale10 => 'Шкала 1–10',
-      CharacteristicType.yesNo => 'Да/Нет (Да=${row.draft.scale >= 10 ? 10 : 5}, '
-          'Нет=${row.draft.scale >= 10 ? 0 : 1})',
-      CharacteristicType.info => 'Справочное: ${_infoLabel(row.draft.infoKind)}',
+      CharacteristicType.yesNo =>
+        'Да/Нет (Да=${row.draft.scale >= 10 ? 10 : 5}, '
+            'Нет=${row.draft.scale >= 10 ? 0 : 1})',
+      CharacteristicType.info =>
+        'Справочное: ${_infoLabel(row.draft.infoKind)}',
     };
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         onTap: () => _editCharacteristic(row),
         title: Text(row.draft.name),
-        subtitle: Text(typeLabel,
-            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
+        subtitle: Text(
+          typeLabel,
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (row.draft.type != CharacteristicType.info)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: scheme.secondaryContainer,
                   borderRadius: BorderRadius.circular(8),
@@ -295,9 +327,10 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                 child: Text(
                   '×${row.draft.weight.toString().replaceAll('.', ',')}',
                   style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSecondaryContainer),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSecondaryContainer,
+                  ),
                 ),
               ),
             IconButton(
@@ -314,16 +347,17 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   }
 
   String _infoLabel(InfoKind kind) => switch (kind) {
-        InfoKind.text => 'текст',
-        InfoKind.number => 'число',
-        InfoKind.price => 'цена',
-        InfoKind.link => 'ссылка',
-      };
+    InfoKind.text => 'текст',
+    InfoKind.number => 'число',
+    InfoKind.price => 'цена',
+    InfoKind.link => 'ссылка',
+  };
 
   Future<void> _addCharacteristic() {
     return showCharacteristicSheet(
       context,
-      onSave: (draft) => setState(() => _rows.add(_CharRow(draft, wasInCategory: false))),
+      onSave: (draft) =>
+          setState(() => _rows.add(_CharRow(draft, wasInCategory: false))),
     );
   }
 
@@ -337,8 +371,26 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
 
   Future<void> _pickEmoji() async {
     const emojis = [
-      '📦', '📱', '💻', '🏠', '👕', '🍕', '🚗', '🛒', '🎁', '📚',
-      '🎮', '🎧', '🛠️', '🪑', '🧴', '🥫', '🐶', '🌱', '⚽', '🎨',
+      '📦',
+      '📱',
+      '💻',
+      '🏠',
+      '👕',
+      '🍕',
+      '🚗',
+      '🛒',
+      '🎁',
+      '📚',
+      '🎮',
+      '🎧',
+      '🛠️',
+      '🪑',
+      '🧴',
+      '🥫',
+      '🐶',
+      '🌱',
+      '⚽',
+      '🎨',
     ];
     final picked = await showDialog<String>(
       context: context,
@@ -359,7 +411,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(e, style: const TextStyle(fontSize: 22)),
@@ -370,8 +424,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Отмена'),
+          ),
         ],
       ),
     );

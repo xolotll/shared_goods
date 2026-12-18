@@ -23,6 +23,9 @@ class GroupsScreen extends ConsumerWidget {
 
     final groupsAsync = ref.watch(userGroupsProvider(user.id));
 
+    // Pull-to-refresh: полный цикл синхронизации (очередь -> снимок).
+    Future<void> refresh() => ref.read(syncServiceProvider).refresh();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Мои группы'),
@@ -37,9 +40,9 @@ class GroupsScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(
               tooltip: 'Профиль',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const ProfileScreen(),
-              )),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const ProfileScreen())),
               icon: Hero(
                 tag: 'avatar-${user.id}',
                 child: UserAvatar(user: user, size: 36),
@@ -55,34 +58,45 @@ class GroupsScreen extends ConsumerWidget {
       ),
       body: groupsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ErrorView(
-          message: 'Не удалось загрузить группы',
-          onRetry: () => ref.invalidate(userGroupsProvider(user.id)),
+        error: (e, _) => PullToRefreshBox(
+          onRefresh: refresh,
+          child: ErrorView(
+            message: 'Не удалось загрузить группы',
+            onRetry: () => ref.invalidate(userGroupsProvider(user.id)),
+          ),
         ),
         data: (groups) {
           if (groups.isEmpty) {
-            return EmptyState(
-              icon: Icons.groups_2_outlined,
-              title: 'Пока нет групп',
-              message:
-                  'Создайте первую группу — например, «Квартира с ребятами», '
-                  '«Техника» или «Рестораны» — и позовите друзей по коду приглашения.',
-              actionLabel: 'Создать группу',
-              onAction: () => showCreateGroupSheet(context),
+            return PullToRefreshBox(
+              onRefresh: refresh,
+              child: EmptyState(
+                icon: Icons.groups_2_outlined,
+                title: 'Пока нет групп',
+                message:
+                    'Создайте первую группу — например, «Квартира с ребятами», '
+                    '«Техника» или «Рестораны» — и позовите друзей по коду приглашения.',
+                actionLabel: 'Создать группу',
+                onAction: () => showCreateGroupSheet(context),
+              ),
             );
           }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
-            children: [
-              for (final group in groups)
-                _GroupCard(
-                  group: group,
-                  isOwner: group.isOwner(user.id),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => GroupScreen(groupId: group.id),
-                  )),
-                ),
-            ],
+          return RefreshIndicator(
+            onRefresh: refresh,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+              children: [
+                for (final group in groups)
+                  _GroupCard(
+                    group: group,
+                    isOwner: group.isOwner(user.id),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => GroupScreen(groupId: group.id),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
@@ -144,8 +158,11 @@ class _GroupCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Tooltip(
                             message: 'Вы владелец группы',
-                            child: Icon(Icons.workspace_premium_rounded,
-                                size: 16, color: scheme.tertiary),
+                            child: Icon(
+                              Icons.workspace_premium_rounded,
+                              size: 16,
+                              color: scheme.tertiary,
+                            ),
                           ),
                         ],
                       ],
@@ -153,9 +170,8 @@ class _GroupCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       'Участников: ${group.memberIds.length}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -184,7 +200,10 @@ class SyncStatusIcon extends ConsumerWidget {
         child: SizedBox(
           width: 18,
           height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: scheme.primary,
+          ),
         ),
       );
     }

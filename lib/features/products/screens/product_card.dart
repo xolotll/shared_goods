@@ -32,22 +32,40 @@ class ProductCard extends ConsumerWidget {
     final commentCount = ref.watch(commentCountProvider(product.id)).value ?? 0;
 
     final groupScoreWidget = summary.hideFromMe
-        ? Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lock_outline_rounded,
-                    size: 14, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 4),
-                Text('оцените, чтобы увидеть',
-                    style: TextStyle(
-                        fontSize: 10, color: scheme.onSurfaceVariant)),
-              ],
+        ? ConstrainedBox(
+            // При крупном системном шрифте подсказка не должна распирать
+            // правую колонку карточки: ограничиваем ширину, текст
+            // переносится на несколько строк.
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      'оцените, чтобы увидеть',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           )
         : ScoreBadge(label: 'общая', score: summary.groupScore);
@@ -76,9 +94,7 @@ class ProductCard extends ConsumerWidget {
                   children: [
                     Text(
                       product.name,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
+                      style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w600),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -92,7 +108,9 @@ class ProductCard extends ConsumerWidget {
                         if (category != null)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.secondaryContainer,
                               borderRadius: BorderRadius.circular(8),
@@ -106,17 +124,25 @@ class ProductCard extends ConsumerWidget {
                             ),
                           )
                         else
-                          Text('Без категории',
-                              style: TextStyle(
-                                  fontSize: 11, color: scheme.outline)),
+                          Text(
+                            'Без категории',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.outline,
+                            ),
+                          ),
                         if (!summary.hideFromMe && summary.disputed)
                           DivergenceBadge(
-                              divergence: summary.divergence, compact: true),
+                            divergence: summary.divergence,
+                            compact: true,
+                          ),
                         if (summary.evaluatedCount > 0 &&
                             summary.myRatedCount < summary.evaluatedCount)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.errorContainer,
                               borderRadius: BorderRadius.circular(8),
@@ -133,13 +159,19 @@ class ProductCard extends ConsumerWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.chat_bubble_outline_rounded,
-                                  size: 12, color: scheme.onSurfaceVariant),
+                              Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 12,
+                                color: scheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 2),
-                              Text('$commentCount',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: scheme.onSurfaceVariant)),
+                              Text(
+                                '$commentCount',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
                             ],
                           ),
                       ],
@@ -164,12 +196,12 @@ class ProductCard extends ConsumerWidget {
   }
 
   Widget _photoPlaceholder(ColorScheme scheme) => Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(Icons.inventory_2_outlined, color: scheme.outline),
-      );
+    width: 56,
+    height: 56,
+    decoration: BoxDecoration(
+      color: scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(Icons.inventory_2_outlined, color: scheme.outline),
+  );
 }

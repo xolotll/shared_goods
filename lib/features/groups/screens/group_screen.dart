@@ -33,16 +33,17 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
               body: const Center(child: Text('Группа недоступна')),
             )
           : _buildScaffold(context, group),
-      orElse: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      orElse: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
     );
   }
 
   Widget _buildScaffold(BuildContext context, Group group) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(group.name),
+        // Длинные названия групп не переносятся (перенос переполняет
+        // AppBar по вертикали), а обрезаются многоточием.
+        title: Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           _MembersPreview(groupId: group.id),
           const SizedBox(width: 4),
@@ -101,7 +102,8 @@ class _MembersPreview extends ConsumerWidget {
       child: Center(
         child: SizedBox(
           height: 32,
-          width: 32 + (members.length > visible ? visible : members.length) * 18.0,
+          width:
+              32 + (members.length > visible ? visible : members.length) * 18.0,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
